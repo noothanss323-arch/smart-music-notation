@@ -134,7 +134,7 @@ label.toggle{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;col
 </style></head>
 <body><div class="wrap">
 <h1>🎹 Smart Music Notation</h1>
-<p class="hint">Record melody notes by section (BGM, Pallavi, Charana). <strong>Click any note</strong> to edit/delete it, or click the slot under any note to add a chord.</p>
+<p class="hint">Play melody + chords together! Left-hand chords automatically appear right underneath the matching melody note. <strong>Click any note</strong> to edit or delete it.</p>
 
 <section class="panel no-print">
 <h2>1. Song info</h2>
@@ -152,6 +152,17 @@ label.toggle{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;col
 <span class="status" id="status">Not connected</span>
 </div>
 <div class="row" style="margin-top:10px">
+<label class="toggle"><input type="checkbox" id="autoChordSplit" checked> Auto-detect chords with left hand (split below
+<select id="splitKey" style="padding:4px 8px;font-size:.88rem">
+<option value="55">G3</option>
+<option value="57">A3</option>
+<option value="59">B3</option>
+<option value="60" selected>C4 (Middle C)</option>
+<option value="62">D4</option>
+<option value="64">E4</option>
+</select>)</label>
+</div>
+<div class="row" style="margin-top:8px">
 <label class="toggle"><input type="checkbox" id="dualFix" checked> Filter Dual Mode duplicates</label>
 <label class="toggle">Window: <input type="number" id="debounceMs" value="200" min="50" max="500" step="10" style="width:78px;padding:6px 8px"> ms</label>
 </div>
@@ -172,7 +183,7 @@ label.toggle{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;col
 <button id="undo" disabled>Undo last note</button>
 <button id="clear">Clear all</button>
 </div>
-<p class="hint"><strong>Edit wrong notes:</strong> Click any note to change it (leave blank to delete). Hover a note and click <strong>×</strong> to delete it instantly.<br><strong>Add chords:</strong> Click the dashed box under a note and play the chord on your keyboard (or <strong>double-click</strong> the box to type it).</p>
+<p class="hint"><strong>Two-hand recording:</strong> Play chords with your left hand (below the split key) and melody with your right hand—each chord attaches automatically under the note played with it.<br><strong>Edit wrong notes:</strong> Click any note to change it (leave blank to delete). Hover a note and click <strong>×</strong> to delete it instantly.</p>
 </section>
 
 <section class="panel">
@@ -241,25 +252,57 @@ function chordName(midiNotes){
  return pcs.map(p=>pcNames[p]).join('+');
 }
 
-function addNote(n){
+function addNoteWithChord(n,chord){
  const arr=sections[currentSection];
- arr[arr.length-1].push({note:noteName(n),chord:''});
+ arr[arr.length-1].push({note:noteName(n),chord:chord||''});
 }
 
 function flushPending(){
  if(!pending.length)return;
- const group=[...new Set(pending)];
+ const group=[...new Set(pending)].sort((a,b)=>a-b);
  pending=[];
- if(group.length>=3){
-  const chord=chordName(group);
-  const line=sections[currentSection][sections[currentSection].length-1];
-  if(chord && line.length>0){
-   line[line.length-1].chord=chord;
+
+ const useSplit=$('autoChordSplit').checked;
+ const splitVal=parseInt($('splitKey').value,10)||60;
+ const line=sections[currentSection][sections[currentSection].length-1];
+
+ if(useSplit){
+  const lhNotes=group.filter(n=>n<splitVal);
+  const rhNotes=group.filter(n=>n>=splitVal);
+
+  if(lhNotes.length>0 && rhNotes.length>0){
+   // Both hands played together: attach left-hand chord under the highest right-hand melody note
+   const detectedChord=lhNotes.length>=2?chordName(lhNotes):noteName(lhNotes[0]);
+   rhNotes.forEach((n,i)=>{
+    addNoteWithChord(n,i===rhNotes.length-1?detectedChord:'');
+   });
+  }else if(lhNotes.length>=2 && rhNotes.length===0){
+   // Left-hand chord played slightly after melody note: attach to the last melody note on this line
+   const detectedChord=chordName(lhNotes);
+   if(detectedChord && line.length>0){
+    line[line.length-1].chord=detectedChord;
+   }else{
+    lhNotes.forEach(n=>addNoteWithChord(n,''));
+   }
+  }else if(rhNotes.length>=3 && lhNotes.length===0){
+   // 3+ right-hand notes together: keep highest note as melody, label chord underneath
+   const detectedChord=chordName(rhNotes);
+   addNoteWithChord(rhNotes[rhNotes.length-1],detectedChord||'');
   }else{
-   group.sort((a,b)=>a-b).forEach(addNote);
+   group.forEach(n=>addNoteWithChord(n,''));
   }
  }else{
-  group.sort((a,b)=>a-b).forEach(addNote);
+  // Split disabled: 3+ simultaneous notes become a chord under the last note
+  if(group.length>=3){
+   const detectedChord=chordName(group);
+   if(detectedChord && line.length>0){
+    line[line.length-1].chord=detectedChord;
+   }else{
+    group.forEach(n=>addNoteWithChord(n,''));
+   }
+  }else{
+   group.forEach(n=>addNoteWithChord(n,''));
+  }
  }
  render();
 }
@@ -504,7 +547,7 @@ function onMidiMessage(event){
  if(isRecording && !isPaused){
   if(!pending.includes(data1))pending.push(data1);
   clearTimeout(clusterTimer);
-  clusterTimer=setTimeout(flushPending,115);
+  clusterTimer=setTimeout(flushPending,140);
  }
 }
 
