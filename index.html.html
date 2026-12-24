@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Music Notation</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ color:#182238;
+ font:16px system-ui,-apple-system,Arial,sans-serif;
+ background:
+  linear-gradient(rgba(255,255,255,0.35),rgba(255,255,255,0.45)),
+  url('pngtree-musical-illustration-featuring-colorful-swirling-waves-of-music-notes-image_17178153.jpg') center/cover fixed no-repeat;
+}
+.wrap{max-width:940px;margin:auto;padding:16px}
+h1{font-size:1.8rem;margin:5px 0;text-shadow:0 1px 6px rgba(255,255,255,0.85)}
+h2{font-size:1.08rem;margin:0 0 12px}
+.hint{color:#475467;font-size:.9rem;line-height:1.5}
+.panel{
+ background:rgba(255,255,255,0.88);
+ backdrop-filter:blur(8px);
+ -webkit-backdrop-filter:blur(8px);
+ border:1px solid rgba(224,229,239,0.9);
+ border-radius:14px;
+ padding:15px;
+ margin:13px 0;
+ box-shadow:0 4px 16px rgba(16,24,40,0.06);
+}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,select,input{font:inherit;padding:9px 12px;border:1px solid #cbd3e1;border-radius:9px;background:white}
+button{font-weight:650;cursor:pointer}
+button.primary{background:#2859d8;color:white;border-color:#2859d8}
+button:disabled{opacity:.45;cursor:not-allowed}
+.status{background:#edf2ff;color:#284da8;padding:7px 10px;border-radius:18px;font-size:.88rem}
+.status.error{background:#fdecec;color:#b42318}
+.status.chord-mode{background:#fee2e2;color:#b91c1c;font-weight:650}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tab{padding:8px 16px;border-radius:9px;border:1px solid #cbd3e1;background:#f8f9fc;color:#344054;font-weight:700;cursor:pointer}
+.tab.active{background:#2859d8;color:white;border-color:#2859d8}
+
+.section-block{margin:16px 0;padding:14px;border:1px solid #e5e9f2;border-radius:12px;background:rgba(250,251,254,0.92)}
+.section-title{font-size:.95rem;font-weight:800;color:#284da8;letter-spacing:.08em;margin:0 0 10px;text-transform:uppercase;border-bottom:2px solid #e0e7ff;padding-bottom:5px}
+.line-card{padding:11px 6px;border-bottom:1px dashed #d6dce8}
+.line-card:last-child{border:0}
+.line-header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.line-label{font-size:.72rem;color:#8993a5;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+
+/* Note + Chord aligned grid */
+.notes-grid{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-start}
+.note-col{display:inline-flex;flex-direction:column;align-items:center;min-width:44px}
+.note-val{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:1.12rem;font-weight:800;color:#101828;padding:2px 4px;line-height:1.3}
+.chord-slot{
+ min-width:38px;min-height:24px;padding:2px 6px;margin-top:3px;
+ border:1px dashed #cbd3e1;border-radius:6px;
+ font-size:.8rem;font-weight:750;color:#8993a5;
+ display:inline-flex;align-items:center;justify-content:center;gap:3px;
+ cursor:pointer;background:#ffffff;transition:all .12s;
+}
+.chord-slot:hover{border-color:#dc2626;color:#dc2626;background:#fef2f2}
+.chord-slot.has-chord{border:1px solid #fca5a5;background:#fef2f2;color:#dc2626}
+.chord-slot.active-target{border:2px solid #dc2626;background:#dc2626;color:#ffffff;box-shadow:0 0 0 3px rgba(220,38,38,.18)}
+.chord-del{background:none;border:none;color:#991b1b;padding:0 0 0 2px;font-size:.85rem;font-weight:800;line-height:1;cursor:pointer}
+.chord-slot.active-target .chord-del{color:#fecaca}
+.empty-line{color:#8993a5;font-size:.9rem;padding:4px 0}
+
+.song-header{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #e0e5ef;text-align:center}
+.song-title-out{font-size:1.5rem;font-weight:800;margin:0;color:#101828}
+.song-scale-out{font-size:.95rem;color:#475467;margin:4px 0 0;font-weight:600}
+textarea{width:100%;min-height:140px;padding:10px;border:1px solid #cbd3e1;border-radius:9px;font:14px/1.7 monospace}
+label.toggle{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;color:#344054;cursor:pointer}
+.meta-input{flex:1;min-width:180px}
+
+@media(max-width:600px){.wrap{padding:10px}.panel{padding:13px}.note-val{font-size:1rem}}
+
+@media print{
+ @page{size:A4;margin:12mm}
+ .no-print{display:none!important}
+ body{background:white!important;color:#111827;font-size:12pt;padding:0}
+ .wrap{max-width:100%;padding:0;margin:0}
+ .panel{
+  border:2px solid #182238;
+  border-radius:10px;
+  padding:16px 18px;
+  margin:0;
+  background:white!important;
+  backdrop-filter:none;
+  box-shadow:none;
+  min-height:calc(100vh - 24mm);
+ }
+ h1,.wrap>.hint{display:none!important}
+ .song-header{display:block!important;text-align:center;border-bottom:2px solid #182238;padding-bottom:10px;margin-bottom:16px}
+ .song-title-out{font-size:20pt;font-weight:800;letter-spacing:.01em;color:#0f172a}
+ .song-scale-out{font-size:11pt;color:#475467;margin-top:4px;font-weight:600}
+ .section-block{background:white;border:1px solid #d0d5dd;border-radius:8px;padding:12px 14px;margin:14px 0;break-inside:avoid}
+ .section-title{font-size:10.5pt;color:#1d4ed8;border-bottom:1px solid #cbd5e1;padding-bottom:4px;margin-bottom:8px}
+ .line-card{border-bottom:1px dotted #cbd5e1;padding:8px 0;break-inside:avoid}
+ .line-card:last-child{border-bottom:0}
+ .line-label{font-size:8pt;color:#64748b}
+ .notes-grid{gap:4px 8px}
+ .note-col{min-width:34px}
+ .note-val{font-size:11.5pt;color:#0f172a;padding:0}
+ .chord-slot{border:0!important;background:transparent!important;padding:0!important;margin-top:2px;min-height:14px;box-shadow:none!important}
+ .chord-slot:not(.has-chord){visibility:hidden}
+ .chord-slot.has-chord{color:#dc2626!important;font-size:9.5pt;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .chord-del{display:none!important}
+ .empty-line{display:none!important}
+}
+</style></head>
+<body><div class="wrap">
+<h1>🎹 Smart Music Notation</h1>
+<p class="hint">Record melody notes by section (BGM, Pallavi, Charana). Click the slot directly under <strong>any note</strong> to play or type a chord right beneath it.</p>
+
+<section class="panel no-print">
+<h2>1. Song info</h2>
+<div class="row">
+<input class="meta-input" type="text" id="songName" placeholder="Song name (e.g., Munbe Vaa)">
+<input class="meta-input" type="text" id="songScale" placeholder="Scale (e.g., C Major / A Minor / Shankarabharanam)">
+</div>
+</section>
+
+<section class="panel no-print">
+<h2>2. Connect your keyboard</h2>
+<div class="row">
+<button class="primary" id="connect">Connect USB MIDI keyboard</button>
+<select id="inputs"><option value="">Select MIDI input</option></select>
+<span class="status" id="status">Not connected</span>
+</div>
+<div class="row" style="margin-top:10px">
+<label class="toggle"><input type="checkbox" id="dualFix" checked> Filter Dual Mode duplicates</label>
+<label class="toggle">Window: <input type="number" id="debounceMs" value="200" min="50" max="500" step="10" style="width:78px;padding:6px 8px"> ms</label>
+</div>
+<p class="hint">Use Chrome or Edge on a laptop with a USB MIDI cable. Select your keyboard from the input list after connecting.</p>
+</section>
+
+<section class="panel no-print">
+<h2>3. Select section &amp; record</h2>
+<div class="tabs" id="sectionTabs">
+<button class="tab active" data-sec="BGM">BGM</button>
+<button class="tab" data-sec="Pallavi">Pallavi</button>
+<button class="tab" data-sec="Charana">Charana</button>
+</div>
+<div class="row">
+<button class="primary" id="start" disabled>● Start</button>
+<button id="pause" disabled>Ⅱ Pause &amp; finish line</button>
+<button id="resume" disabled>▶ Continue next line</button>
+<button id="undo" disabled>Undo last note</button>
+<button id="clear">Clear all</button>
+</div>
+<p class="hint">Record melody notes normally. To place a chord under a specific note, <strong>click the dashed box under that note</strong> and play the chord on your keyboard (or <strong>double-click</strong> the box to type a chord name manually).</p>
+</section>
+
+<section class="panel">
+<h2 class="no-print">4. Your music notes</h2>
+<div class="row no-print" style="margin-bottom:10px">
+<span class="status" id="recState">Ready</span>
+<span class="hint" id="counts">0 melody notes · 0 chords</span>
+</div>
+<div class="song-header" id="songHeader" style="display:none">
+<div class="song-title-out" id="songTitleOut"></div>
+<div class="song-scale-out" id="songScaleOut"></div>
+</div>
+<div id="output"></div>
+<div class="row no-print" style="margin-top:12px">
+<button class="primary" id="copy">Copy notes</button>
+<button id="txt">Download TXT</button>
+<button id="pdf">Print / Save PDF</button>
+</div>
+</section>
+
+<section class="panel no-print">
+<h2>5. Editable letter notation</h2>
+<textarea id="editable" placeholder="Song: ...&#10;Scale: ...&#10;&#10;[BGM]&#10;Line 1&#10;Melody: C4  D4  E4&#10;Chords: C       G"></textarea>
+<p class="hint">Download TXT to keep a copy. PDF uses your browser's Print → Save as PDF.</p>
+</section>
+</div>
+<script>
+const SECTION_NAMES=['BGM','Pallavi','Charana'];
+let midi=null,activeInput=null;
+let isRecording=false,isPaused=true;
+let currentSection='BGM';
+let sections={
+ BGM:[[]],
+ Pallavi:[[]],
+ Charana:[[]]
+};
+let pending=[],clusterTimer=null,lastNoteTime={};
+let chordTarget=null;
+let chordPending=[],chordTimer=null;
+
+const $=id=>document.getElementById(id);
+const pcNames=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+function noteName(n){return pcNames[n%12]+(Math.floor(n/12)-1);}
+
+function chordName(midiNotes){
+ const pcs=[...new Set(midiNotes.map(n=>n%12))].sort((a,b)=>a-b);
+ if(pcs.length<2)return null;
+ const patterns=[
+  {p:[0,4,7],s:''},{p:[0,3,7],s:'m'},{p:[0,3,6],s:'dim'},
+  {p:[0,4,8],s:'aug'},{p:[0,5,7],s:'sus4'},{p:[0,2,7],s:'sus2'},
+  {p:[0,4,7,10],s:'7'},{p:[0,4,7,11],s:'maj7'},
+  {p:[0,3,7,10],s:'m7'},{p:[0,3,6,10],s:'m7♭5'}
+ ];
+ for(const root of pcs){
+  const rel=pcs.map(p=>(p-root+12)%12);
+  for(const pat of patterns){
+   if(pat.p.every(x=>rel.includes(x)))return pcNames[root]+pat.s;
+  }
+ }
+ if(pcs.length===2){
+  const r=pcs[0],diff=(pcs[1]-r+12)%12;
+  if(diff===7)return pcNames[r]+'5';
+  return pcs.map(p=>pcNames[p]).join('+');
+ }
+ return pcs.map(p=>pcNames[p]).join('+');
+}
+
+function addNote(n){
+ const arr=sections[currentSection];
+ arr[arr.length-1].push({note:noteName(n),chord:''});
+}
+
+function flushPending(){
+ if(!pending.length)return;
+ const group=[...new Set(pending)];
+ pending=[];
+ if(group.length>=3){
+  const chord=chordName(group);
+  const line=sections[currentSection][sections[currentSection].length-1];
+  if(chord && line.length>0){
+   line[line.length-1].chord=chord;
+  }else{
+   group.sort((a,b)=>a-b).forEach(addNote);
+  }
+ }else{
+  group.sort((a,b)=>a-b).forEach(addNote);
+ }
+ render();
+}
+
+function flushChordPending(){
+ if(!chordPending.length||!chordTarget)return;
+ const group=[...new Set(chordPending)];
+ chordPending=[];
+ const name=chordName(group)||group.map(noteName).join('+');
+ const entry=sections[chordTarget.sec]?.[chordTarget.lineIdx]?.[chordTarget.noteIdx];
+ if(entry){
+  entry.chord=name;
+ }
+ chordTarget=null;
+ render();
+}
+
+function selectChordSlot(sec,lineIdx,noteIdx){
+ clearTimeout(chordTimer);chordPending=[];
+ if(chordTarget && chordTarget.sec===sec && chordTarget.lineIdx===lineIdx && chordTarget.noteIdx===noteIdx){
+  chordTarget=null;
+ }else{
+  clearTimeout(clusterTimer);flushPending();
+  chordTarget={sec,lineIdx,noteIdx};
+ }
+ render();
+}
+
+function editChordManual(sec,lineIdx,noteIdx){
+ const entry=sections[sec]?.[lineIdx]?.[noteIdx];
+ if(!entry)return;
+ const val=prompt('Enter chord under '+entry.note+' (leave blank to clear):',entry.chord||'');
+ if(val!==null){
+  entry.chord=val.trim();
+  chordTarget=null;
+  render();
+ }
+}
+
+function clearChord(sec,lineIdx,noteIdx,ev){
+ ev.stopPropagation();
+ const entry=sections[sec]?.[lineIdx]?.[noteIdx];
+ if(entry){entry.chord='';render();}
+}
+
+function buildTextOutput(){
+ const name=$('songName').value.trim();
+ const scale=$('songScale').value.trim();
+ const parts=[];
+ if(name)parts.push('Song: '+name);
+ if(scale)parts.push('Scale: '+scale);
+ const header=parts.length?parts.join('\n')+'\n\n':'';
+
+ const body=SECTION_NAMES.map(sec=>{
+  const lines=sections[sec].filter(l=>l.length>0);
+  if(!lines.length)return null;
+  const lineText=lines.map((line,i)=>{
+   let mRow='',cRow='';
+   line.forEach(item=>{
+    const w=Math.max(item.note.length,(item.chord||'').length)+2;
+    mRow+=item.note.padEnd(w,' ');
+    cRow+=(item.chord||'').padEnd(w,' ');
+   });
+   const hasChords=line.some(item=>item.chord);
+   return 'Line '+(i+1)+'\nMelody: '+mRow.trimEnd()+(hasChords?'\nChords: '+cRow.trimEnd():'');
+  }).join('\n\n');
+  return '['+sec.toUpperCase()+']\n'+lineText;
+ }).filter(Boolean).join('\n\n---\n\n');
+
+ return header+(body||'');
+}
+
+function render(){
+ const sName=$('songName').value.trim();
+ const sScale=$('songScale').value.trim();
+ if(sName||sScale){
+  $('songHeader').style.display='block';
+  $('songTitleOut').textContent=sName||'Untitled Song';
+  $('songScaleOut').textContent=sScale?'Scale: '+sScale:'';
+ }else{
+  $('songHeader').style.display='none';
+ }
+
+ document.querySelectorAll('#sectionTabs .tab').forEach(btn=>{
+  btn.classList.toggle('active',btn.dataset.sec===currentSection);
+ });
+
+ const out=$('output');out.innerHTML='';
+ let totalNotes=0,totalChords=0;
+
+ SECTION_NAMES.forEach(sec=>{
+  const lines=sections[sec];
+  const block=document.createElement('div');block.className='section-block';
+  const title=document.createElement('div');title.className='section-title';
+  title.textContent=sec;
+  block.append(title);
+
+  lines.forEach((line,lIdx)=>{
+   const card=document.createElement('div');card.className='line-card';
+   const hdr=document.createElement('div');hdr.className='line-header';
+   const label=document.createElement('div');label.className='line-label';
+   label.textContent='Line '+(lIdx+1);
+   hdr.append(label);
+   card.append(hdr);
+
+   if(!line.length){
+    const empty=document.createElement('div');empty.className='empty-line';
+    empty.textContent='Play notes to fill this line...';
+    card.append(empty);
+   }else{
+    const grid=document.createElement('div');grid.className='notes-grid';
+    line.forEach((item,nIdx)=>{
+     totalNotes++;
+     if(item.chord)totalChords++;
+
+     const col=document.createElement('div');col.className='note-col';
+     const nVal=document.createElement('div');nVal.className='note-val';
+     nVal.textContent=item.note;
+
+     const isTarget=chordTarget && chordTarget.sec===sec && chordTarget.lineIdx===lIdx && chordTarget.noteIdx===nIdx;
+     const slot=document.createElement('div');
+     slot.className='chord-slot'+(item.chord?' has-chord':'')+(isTarget?' active-target':'');
+     slot.title=isTarget?'Play a chord on your keyboard now (or double-click to type)':'Click to add chord from keyboard under '+item.note+' (double-click to type)';
+     slot.onclick=()=>selectChordSlot(sec,lIdx,nIdx);
+     slot.ondblclick=e=>{e.stopPropagation();editChordManual(sec,lIdx,nIdx);};
+
+     if(isTarget){
+      slot.textContent='Play…';
+     }else if(item.chord){
+      const txt=document.createElement('span');txt.textContent=item.chord;
+      const del=document.createElement('button');
+      del.className='chord-del no-print';
+      del.textContent='×';
+      del.title='Remove chord';
+      del.onclick=e=>clearChord(sec,lIdx,nIdx,e);
+      slot.append(txt,del);
+     }else{
+      slot.textContent='+';
+     }
+
+     col.append(nVal,slot);
+     grid.append(col);
+    });
+    card.append(grid);
+   }
+
+   block.append(card);
+  });
+
+  out.append(block);
+ });
+
+ $('counts').textContent=totalNotes+' melody notes · '+totalChords+' chords';
+
+ const recEl=$('recState');
+ if(chordTarget){
+  const tNote=sections[chordTarget.sec]?.[chordTarget.lineIdx]?.[chordTarget.noteIdx]?.note||'';
+  recEl.textContent='Play chord for '+tNote+' ('+chordTarget.sec+' L'+(chordTarget.lineIdx+1)+')';
+  recEl.className='status chord-mode';
+ }else{
+  recEl.textContent=isRecording?(isPaused?'Paused ('+currentSection+')':'Recording '+currentSection):'Ready';
+  recEl.className='status';
+ }
+
+ $('start').disabled=!activeInput||isRecording;
+ $('pause').disabled=!isRecording||isPaused;
+ $('resume').disabled=!isRecording||!isPaused;
+ $('undo').disabled=totalNotes===0;
+ $('editable').value=buildTextOutput();
+}
+
+function finishLine(){
+ clearTimeout(clusterTimer);flushPending();
+ const arr=sections[currentSection];
+ if(arr[arr.length-1].length>0){
+  arr.push([]);
+ }
+ isPaused=true;render();
+}
+
+function onMidiMessage(event){
+ if(!event.data||event.data.length<3)return;
+ const [status,data1,data2]=event.data;
+ const command=status&0xf0;
+ if(command!==0x90||data2===0)return;
+
+ if($('dualFix').checked){
+  const now=performance.now();
+  const wait=parseInt($('debounceMs').value,10)||200;
+  if(lastNoteTime[data1] && (now - lastNoteTime[data1] < wait)){
+   return;
+  }
+  lastNoteTime[data1]=now;
+ }
+
+ if(chordTarget){
+  if(!chordPending.includes(data1))chordPending.push(data1);
+  clearTimeout(chordTimer);
+  chordTimer=setTimeout(flushChordPending,220);
+  return;
+ }
+
+ if(isRecording && !isPaused){
+  if(!pending.includes(data1))pending.push(data1);
+  clearTimeout(clusterTimer);
+  clusterTimer=setTimeout(flushPending,115);
+ }
+}
+
+function setStatus(msg,isError){
+ const el=$('status');
+ el.textContent=msg;
+ el.className='status'+(isError?' error':'');
+}
+
+function populateInputs(){
+ if(!midi)return;
+ const select=$('inputs');
+ const prevVal=select.value;
+ select.innerHTML='<option value="">Select MIDI input</option>';
+ const list=[...midi.inputs.values()];
+ list.forEach(device=>{
+  const option=document.createElement('option');
+  option.value=device.id;
+  option.textContent=device.name||'MIDI input';
+  select.append(option);
+ });
+ if(prevVal && list.some(d=>d.id===prevVal)){
+  select.value=prevVal;
+ }else if(list.length>0){
+  select.value=list[0].id;
+ }
+ chooseInput();
+}
+
+function chooseInput(){
+ if(activeInput)activeInput.onmidimessage=null;
+ activeInput=midi?[...midi.inputs.values()].find(device=>device.id===$('inputs').value)||null:null;
+ if(activeInput){
+  activeInput.onmidimessage=onMidiMessage;
+  setStatus('Connected: '+(activeInput.name||'Keyboard'),false);
+ }else if(midi){
+  setStatus(midi.inputs.size?'MIDI ready — select keyboard':'MIDI allowed — no keyboard detected',midi.inputs.size===0);
+ }
+ render();
+}
+
+$('connect').onclick=async()=>{
+ if(!navigator.requestMIDIAccess){
+  setStatus('Web MIDI unavailable — use Chrome or Edge',true);
+  return;
+ }
+ try{
+  midi=await navigator.requestMIDIAccess();
+  midi.onstatechange=populateInputs;
+  populateInputs();
+  setTimeout(populateInputs,400);
+ }catch(error){
+  setStatus('MIDI error: '+(error.message||error.name||'Denied'),true);
+ }
+};
+
+document.querySelectorAll('#sectionTabs .tab').forEach(btn=>{
+ btn.onclick=()=>{
+  clearTimeout(clusterTimer);flushPending();
+  currentSection=btn.dataset.sec;
+  chordTarget=null;
+  render();
+ };
+});
+
+$('songName').oninput=render;
+$('songScale').oninput=render;
+$('inputs').onchange=chooseInput;
+$('start').onclick=()=>{chordTarget=null;isRecording=true;isPaused=false;render();};
+$('pause').onclick=finishLine;
+$('resume').onclick=()=>{
+ chordTarget=null;
+ const arr=sections[currentSection];
+ if(arr[arr.length-1].length>0){
+  arr.push([]);
+ }
+ isRecording=true;isPaused=false;render();
+};
+$('undo').onclick=()=>{
+ const arr=sections[currentSection];
+ const line=arr[arr.length-1];
+ if(line.length>0)line.pop();
+ else if(arr.length>1){
+  arr.pop();
+  arr[arr.length-1].pop();
+ }
+ chordTarget=null;
+ render();
+};
+$('clear').onclick=()=>{
+ clearTimeout(clusterTimer);clearTimeout(chordTimer);
+ pending=[];chordPending=[];lastNoteTime={};chordTarget=null;
+ isRecording=false;isPaused=true;
+ sections={BGM:[[]],Pallavi:[[]],Charana:[[]]};
+ render();
+};
+$('copy').onclick=async()=>{
+ try{
+  await navigator.clipboard.writeText($('editable').value);
+  $('copy').textContent='Copied!';
+  setTimeout(()=>$('copy').textContent='Copy notes',1300);
+ }catch(e){
+  $('editable').select();document.execCommand('copy');
+ }
+};
+$('txt').onclick=()=>{
+ const rawName=$('songName').value.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ const fname=(rawName||'my-song')+'-letter-notes.txt';
+ const blob=new Blob([$('editable').value],{type:'text/plain;charset=utf-8'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download=fname;a.click();
+ URL.revokeObjectURL(url);
+};
+$('pdf').onclick=()=>window.print();
+render();
+</script></body></html>
