@@ -100,6 +100,7 @@ label.toggle{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;col
 @media print{
  @page{size:A4;margin:12mm}
  .no-print{display:none!important}
+ .empty-section,.empty-line-card{display:none!important}
  body{background:white!important;color:#111827;font-size:12pt;padding:0}
  .wrap{max-width:100%;padding:0;margin:0}
  .panel{
@@ -174,6 +175,7 @@ label.toggle{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;col
 <div class="tabs" id="sectionTabs">
 <button class="tab active" data-sec="BGM">BGM</button>
 <button class="tab" data-sec="Pallavi">Pallavi</button>
+<button class="tab" data-sec="Middle BGM">Middle BGM</button>
 <button class="tab" data-sec="Charana">Charana</button>
 </div>
 <div class="row">
@@ -183,7 +185,7 @@ label.toggle{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;col
 <button id="undo" disabled>Undo last note</button>
 <button id="clear">Clear all</button>
 </div>
-<p class="hint"><strong>Two-hand recording:</strong> Play chords with your left hand (below the split key) and melody with your right hand—each chord attaches automatically under the note played with it.<br><strong>Edit wrong notes:</strong> Click any note to change it (leave blank to delete). Hover a note and click <strong>×</strong> to delete it instantly.</p>
+<p class="hint"><strong>Two-hand recording:</strong> Play chords with your left hand (below the split key) and melody with your right hand—each chord attaches automatically under the note played with it.<br><strong>Edit wrong notes:</strong> Click any note to change it (leave blank to delete). Hover a note and click <strong>×</strong> to delete it instantly.<br><strong>PDF printing:</strong> Any section or line with no notes is automatically left out of the PDF.</p>
 </section>
 
 <section class="panel">
@@ -211,14 +213,15 @@ label.toggle{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;col
 </section>
 </div>
 <script>
-const SECTION_NAMES=['BGM','Pallavi','Charana'];
+const SECTION_NAMES=['BGM','Pallavi','Middle BGM','Charana'];
 let midi=null,activeInput=null;
 let isRecording=false,isPaused=true;
 let currentSection='BGM';
 let sections={
- BGM:[[]],
- Pallavi:[[]],
- Charana:[[]]
+ 'BGM':[[]],
+ 'Pallavi':[[]],
+ 'Middle BGM':[[]],
+ 'Charana':[[]]
 };
 let pending=[],clusterTimer=null,lastNoteTime={};
 let chordTarget=null;
@@ -271,13 +274,11 @@ function flushPending(){
   const rhNotes=group.filter(n=>n>=splitVal);
 
   if(lhNotes.length>0 && rhNotes.length>0){
-   // Both hands played together: attach left-hand chord under the highest right-hand melody note
    const detectedChord=lhNotes.length>=2?chordName(lhNotes):noteName(lhNotes[0]);
    rhNotes.forEach((n,i)=>{
     addNoteWithChord(n,i===rhNotes.length-1?detectedChord:'');
    });
   }else if(lhNotes.length>=2 && rhNotes.length===0){
-   // Left-hand chord played slightly after melody note: attach to the last melody note on this line
    const detectedChord=chordName(lhNotes);
    if(detectedChord && line.length>0){
     line[line.length-1].chord=detectedChord;
@@ -285,14 +286,12 @@ function flushPending(){
     lhNotes.forEach(n=>addNoteWithChord(n,''));
    }
   }else if(rhNotes.length>=3 && lhNotes.length===0){
-   // 3+ right-hand notes together: keep highest note as melody, label chord underneath
    const detectedChord=chordName(rhNotes);
    addNoteWithChord(rhNotes[rhNotes.length-1],detectedChord||'');
   }else{
    group.forEach(n=>addNoteWithChord(n,''));
   }
  }else{
-  // Split disabled: 3+ simultaneous notes become a chord under the last note
   if(group.length>=3){
    const detectedChord=chordName(group);
    if(detectedChord && line.length>0){
@@ -425,13 +424,16 @@ function render(){
 
  SECTION_NAMES.forEach(sec=>{
   const lines=sections[sec];
-  const block=document.createElement('div');block.className='section-block';
+  const hasNotes=lines.some(l=>l.length>0);
+  const block=document.createElement('div');
+  block.className='section-block'+(hasNotes?'':' empty-section');
   const title=document.createElement('div');title.className='section-title';
   title.textContent=sec;
   block.append(title);
 
   lines.forEach((line,lIdx)=>{
-   const card=document.createElement('div');card.className='line-card';
+   const card=document.createElement('div');
+   card.className='line-card'+(line.length?'':' empty-line-card');
    const hdr=document.createElement('div');hdr.className='line-header';
    const label=document.createElement('div');label.className='line-label';
    label.textContent='Line '+(lIdx+1);
@@ -641,7 +643,7 @@ $('clear').onclick=()=>{
  clearTimeout(clusterTimer);clearTimeout(chordTimer);
  pending=[];chordPending=[];lastNoteTime={};chordTarget=null;
  isRecording=false;isPaused=true;
- sections={BGM:[[]],Pallavi:[[]],Charana:[[]]};
+ sections={'BGM':[[]],'Pallavi':[[]],'Middle BGM':[[]],'Charana':[[]]};
  render();
 };
 $('copy').onclick=async()=>{
